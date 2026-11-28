@@ -23,7 +23,7 @@ TEST_CASE("have an order put for sale and and order bought at the same price") {
     limit_order_book::Order buyOrder{
         .id = 2,
         .price = 10000,
-        .quantity = 100,
+        .quantity = 1,
         .side = limit_order_book::Side::Buy,
         .type = limit_order_book::OrderType::Limit
     };
@@ -34,5 +34,5 @@ TEST_CASE("have an order put for sale and and order bought at the same price") {
     REQUIRE(t2[0].aggressor == 2); // agressor is id of incoming order that mathches against resting order
     REQUIRE(t2[0].resting == 1);
     REQUIRE(t2[0].price == 10000);
-    REQUIRE(t2[0].qty == 100);
+    REQUIRE(t2[0].qty == 1);
 }
