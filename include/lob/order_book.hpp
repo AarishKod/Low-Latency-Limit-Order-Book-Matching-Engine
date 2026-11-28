@@ -35,7 +35,7 @@ namespace limit_order_book {
                                 .price = best_bid,
                                 .qty = qty
                             };
-                            trades.push_back(trade)
+                            trades.push_back(trade);
                             if (bids_[best_bid].front().quantity == 0) {
                                 bids_[best_bid].pop_front();
                                 if (bids_[best_bid].empty()) {
@@ -44,7 +44,7 @@ namespace limit_order_book {
                             }
                         }
                     }
-                    if (bestBid() < order.price) {
+                    if (order.quantity > 0) {
                         asks_[order.price].push_back(order);
                     }
                 } else if (order.side == limit_order_book::Side::Buy) {
@@ -54,12 +54,12 @@ namespace limit_order_book {
                             Quantity qty;
                             if (asks_[best_ask].front().quantity >= order.quantity) {
                                 qty = order.quantity;
-                                asks_[best_ask].quantity -= order.quantity;
+                                asks_[best_ask].front().quantity -= order.quantity;
                                 order.quantity = 0;
                             } else {
                                 qty = asks_[best_ask].front().quantity;
-                                order.quantity -= asks_[best_ask].quantity;
-                                asks_[best_ask].quantity = 0;
+                                order.quantity -= asks_[best_ask].front().quantity;
+                                asks_[best_ask].front().quantity = 0;
                             }
                             Trade trade{
                                 .aggressor = order.id,
@@ -76,7 +76,7 @@ namespace limit_order_book {
                             }
                         }
                     }
-                    if (bestAsk() > order.price) {
+                    if (order.quantity > 0) {
                         bids_[order.price].push_back(order);
                     }
                 }
