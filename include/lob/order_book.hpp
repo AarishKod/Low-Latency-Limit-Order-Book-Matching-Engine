@@ -20,32 +20,32 @@ namespace limit_order_book {
                         if (bestBid()) {
                             Price best_bid = bestBid();
                             Quantity qty;
-                            if (bids_[best_bid].quantity >= order.quantity) {
-                                bids_[best_bid].quantity -= order.quantity;
+                            if (bids_[best_bid].front().quantity >= order.quantity) {
+                                bids_[best_bid].front().quantity -= order.quantity;
                                 qty = order.quantity;
                                 order.quantity = 0;
                             } else {
-                                order.quantity -= bids_[best_bid].quantity;
-                                qty = bids_[best_bid].quantity
+                                order.quantity -= bids_[best_bid].front().quantity;
+                                qty = bids_[best_bid].front().quantity
                                 bids_[best_bid].quantity = 0;
                             }
                             Trade trade{
                                 .aggressor = order.OrderId,
-                                .resting = bids_[bestBid()].OrderId,
+                                .resting = bids_[best_bid].front().OrderId,
                                 .price = bestBid(),
                                 .qty = qty
                             }
                             trades.push_back(trade)
                         }
-                        if (bids_[best_bid].quantity == 0) {
-                            bids_.erase(best_bid);
+                        if (bids_[best_bid].front().quantity == 0) {
+                            bids_[best_bid].pop_front();
                         }
                         if (bids_bestBid() < order.price) {
-                            asks_[order.price] = order;
+                            asks_[order.price].push_back(order);
                         }
                     }
                 } else if (order.side == limit_order_book::Side::Buy) {
-                    while (order.quantity > 0 && bestAsk() <= order.price) {
+                    while (order.quantity > 0 && bestAsk() && bestAsk() <= order.price) {
                         if (bestAsk()) {
                             Price best_ask = bestAsk();
                             Quantity qty;
@@ -65,11 +65,11 @@ namespace limit_order_book {
                                 .qty = qty;
                             }
                             trades.push_back(trade);
-                            if (asks_[best_ask].quantity == 0) {
-                                asks_.erase(best_ask);
+                            if (asks_[best_ask].front().quantity == 0) {
+                                asks_[best_ask].pop_front();
                             }
                             if (bestAsk() > order.price) {
-                                bids_[order.price] = order;
+                                bids_[order.price].push_back(order);
                             }
                         }
                     }
@@ -79,14 +79,14 @@ namespace limit_order_book {
             std::optional<Price> bestBid() {
                 if (bids_.size() > 0) {
                     auto it = bids_.begin();
-                    return *it;
+                    return it->first;
                 }
                 return std::nullopt;
             }
             std::optional<Price> bestAsk() {
                 if (asks_.size() > 0) {
                     auto it = asks_.begin();
-                    return *it;
+                    return it->first;
                 }
                 return std::nullopt;
             }
