@@ -17,16 +17,17 @@ namespace limit_order_book {
                 std::vector<Trade> trades;
                 if (order.side == limit_order_book::Side::Sell) {
                     while (order.quantity > 0 && bestBid() >= order.price) {
-                        if (bestBid() >= order.price) {
+                        if (bestBid()) {
+                            Price best_bid = bestBid();
                             Quantity qty;
-                            if (bids_[bestBid()].quantity >= order.quantity) {
-                                bids_[bestBid()].quantity -= order.quantity;
+                            if (bids_[best_bid].quantity >= order.quantity) {
+                                bids_[best_bid].quantity -= order.quantity;
                                 qty = order.quantity;
                                 order.quantity = 0;
                             } else {
-                                order.quantity -= bids_[bestBid()].quantity;
-                                qty = bids_[bestBid()].quantity
-                                bids_[bestBid()].quantity = 0;
+                                order.quantity -= bids_[best_bid].quantity;
+                                qty = bids_[best_bid].quantity
+                                bids_[best_bid].quantity = 0;
                             }
                             Trade trade{
                                 .aggressor = order.OrderId,
@@ -36,8 +37,8 @@ namespace limit_order_book {
                             }
                             trades.push_back(trade)
                         }
-                        if (bids_[bestBid()].quantity == 0) {
-                            bids_.erase(bestBid());
+                        if (bids_[best_bid].quantity == 0) {
+                            bids_.erase(best_bid);
                         }
                         if (bids_bestBid() < order.price) {
                             asks_[order.price] = order;
@@ -45,28 +46,31 @@ namespace limit_order_book {
                     }
                 } else if (order.side == limit_order_book::Side::Buy) {
                     while (order.quantity > 0 && bestAsk() <= order.price) {
-                        Quantity qty;
-                        if (asks_[bestAsk()].quantity >= order.quantity) {
-                            qty = order.quantity;
-                            asks_[bestAsk()].quantity -= order.quantity;
-                            order.quantity = 0;
-                        } else {
-                            qty = asks_[bestAsk()].quantity;
-                            order.quantity -= asks_[bestAsk()].quantity;
-                            asks_[bestAsk()].quantity = 0;
-                        }
-                        Trade trade{
-                            .aggressor = order.OrderId,
-                            .resting = asks_[bestAsk()].OrderId,
-                            .price = bestAsk(),
-                            .qty = qty;
-                        }
-                        trades.push_back(trade);
-                        if (asks_[bestAsk()].quantity == 0) {
-                            asks_.erase(bestAsk());
-                        }
-                        if (bestAsk() > order.price) {
-                            bids_[order.price] = order;
+                        if (bestAsk()) {
+                            Price best_ask = bestAsk();
+                            Quantity qty;
+                            if (asks_[best_ask].quantity >= order.quantity) {
+                                qty = order.quantity;
+                                asks_[best_ask].quantity -= order.quantity;
+                                order.quantity = 0;
+                            } else {
+                                qty = asks_[best_ask].quantity;
+                                order.quantity -= asks_[bestAsk()].quantity;
+                                asks_[best_ask].quantity = 0;
+                            }
+                            Trade trade{
+                                .aggressor = order.OrderId,
+                                .resting = asks_[bestAsk()].OrderId,
+                                .price = bestAsk(),
+                                .qty = qty;
+                            }
+                            trades.push_back(trade);
+                            if (asks_[best_ask].quantity == 0) {
+                                asks_.erase(best_ask);
+                            }
+                            if (bestAsk() > order.price) {
+                                bids_[order.price] = order;
+                            }
                         }
                     }
                 }
