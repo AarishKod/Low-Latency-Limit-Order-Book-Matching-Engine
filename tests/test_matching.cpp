@@ -17,16 +17,16 @@ TEST_CASE("have an order put for sale and and order bought at the same price") {
 
     auto t1 = book.addOrder(sellOrder);
 
-    REQUIRE(sellOrder.empty());
+    REQUIRE(t1.empty());
     REQUIRE(book.bestAsk() == 10000);
 
     limit_order_book::Order buyOrder{
         .id = 2,
         .price = 10000,
-        .quantity = 1,
+        .quantity = 100,
         .side = limit_order_book::Side::Buy,
         .type = limit_order_book::OrderType::Limit
-    }
+    };
 
     auto t2 = book.addOrder(buyOrder);
 

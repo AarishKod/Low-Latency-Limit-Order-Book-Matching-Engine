@@ -18,7 +18,7 @@ namespace limit_order_book {
                 if (order.side == limit_order_book::Side::Sell) {
                     while (order.quantity > 0 && bestBid() >= order.price) {
                         if (bestBid()) {
-                            Price best_bid = bestBid();
+                            Price best_bid = *bestBid();
                             Quantity qty;
                             if (bids_[best_bid].front().quantity >= order.quantity) {
                                 bids_[best_bid].front().quantity -= order.quantity;
@@ -26,52 +26,58 @@ namespace limit_order_book {
                                 order.quantity = 0;
                             } else {
                                 order.quantity -= bids_[best_bid].front().quantity;
-                                qty = bids_[best_bid].front().quantity
-                                bids_[best_bid].quantity = 0;
+                                qty = bids_[best_bid].front().quantity;
+                                bids_[best_bid].front().quantity = 0;
                             }
                             Trade trade{
-                                .aggressor = order.OrderId,
-                                .resting = bids_[best_bid].front().OrderId,
-                                .price = bestBid(),
+                                .aggressor = order.id,
+                                .resting = bids_[best_bid].front().id,
+                                .price = best_bid,
                                 .qty = qty
-                            }
+                            };
                             trades.push_back(trade)
+                            if (bids_[best_bid].front().quantity == 0) {
+                                bids_[best_bid].pop_front();
+                                if (bids_[best_bid].empty()) {
+                                    bids_.erase(best_bid);
+                                }
+                            }
                         }
-                        if (bids_[best_bid].front().quantity == 0) {
-                            bids_[best_bid].pop_front();
-                        }
-                        if (bids_bestBid() < order.price) {
-                            asks_[order.price].push_back(order);
-                        }
+                    }
+                    if (bestBid() < order.price) {
+                        asks_[order.price].push_back(order);
                     }
                 } else if (order.side == limit_order_book::Side::Buy) {
                     while (order.quantity > 0 && bestAsk() && bestAsk() <= order.price) {
                         if (bestAsk()) {
-                            Price best_ask = bestAsk();
+                            Price best_ask = *bestAsk();
                             Quantity qty;
-                            if (asks_[best_ask].quantity >= order.quantity) {
+                            if (asks_[best_ask].front().quantity >= order.quantity) {
                                 qty = order.quantity;
                                 asks_[best_ask].quantity -= order.quantity;
                                 order.quantity = 0;
                             } else {
-                                qty = asks_[best_ask].quantity;
-                                order.quantity -= asks_[bestAsk()].quantity;
+                                qty = asks_[best_ask].front().quantity;
+                                order.quantity -= asks_[best_ask].quantity;
                                 asks_[best_ask].quantity = 0;
                             }
                             Trade trade{
-                                .aggressor = order.OrderId,
-                                .resting = asks_[bestAsk()].OrderId,
-                                .price = bestAsk(),
-                                .qty = qty;
-                            }
+                                .aggressor = order.id,
+                                .resting = asks_[best_ask].front().id,
+                                .price = best_ask,
+                                .qty = qty
+                            };
                             trades.push_back(trade);
                             if (asks_[best_ask].front().quantity == 0) {
                                 asks_[best_ask].pop_front();
-                            }
-                            if (bestAsk() > order.price) {
-                                bids_[order.price].push_back(order);
+                                if (asks_[best_ask].empty()) {
+                                    asks_.erase(best_ask);
+                                }
                             }
                         }
+                    }
+                    if (bestAsk() > order.price) {
+                        bids_[order.price].push_back(order);
                     }
                 }
                 return trades;
