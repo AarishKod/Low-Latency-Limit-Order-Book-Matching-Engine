@@ -148,7 +148,7 @@ TEST_CASE("after a 1-for-1 match, bestAsk() has no value. This guards the erase 
     auto trades = book.addOrder(buyOrder);
 
     REQUIRE(trades[0].aggressor == 4);
-    REQUIRE(trades[0].resting == 3)
-    REQUIRE_FALSE(bestAsk());
+    REQUIRE(trades[0].resting == 3);
+    REQUIRE_FALSE(book.bestAsk());
 
 }
