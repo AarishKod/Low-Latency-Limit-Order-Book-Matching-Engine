@@ -64,7 +64,7 @@ TEST_CASE("buying into empty book, bestBid() should equal the buy price") {
         .id = 1,
         .price = 10000,
         .quantity = 5,
-        .side = Side::Sell,
+        .side = Side::Buy,
         .type = OrderType::Limit
     };
 
@@ -113,8 +113,10 @@ TEST_CASE("Sweeping prices: sells of 5 @ 100, 5 @ 101, 5 @ 102, then a buy of 12
     auto t3 = book.addOrder(sellOrder3);
     auto t4 = book.addOrder(buyOrder);
 
-    REQUIRE(t1.empty(), t2.empty(), t3.empty());
+    REQUIRE(t1.empty());
+    REQUIRE(t2.empty());
+    REQUIRE(t3.empty());
     REQUIRE(t4.size() == 3);
-    REQUIRE(book.bestAsk() == 10200)
+    REQUIRE(book.bestAsk() == 10200);
 
 }
