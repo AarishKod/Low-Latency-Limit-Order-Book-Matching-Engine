@@ -36,3 +36,20 @@ TEST_CASE("have an order put for sale and and order bought at the same price") {
     REQUIRE(t2[0].price == 10000);
     REQUIRE(t2[0].qty == 1);
 }
+
+TEST_CASE("sell into empty orderbook results in order being placed into asks_ list") {
+    Orderbook book;
+    Order order{
+        .id = 1,
+        .price = 10000,
+        .quantity = 5,
+        .side = limit_order_book::Side::Sell,
+        .type = limit_order_book::OrderType::Market
+    };
+
+    auto trades = book.addOrder(order);
+    
+    REQUIRE(trades.empty());
+    REQUIRE(book.bestAsk() == 10000);
+    REQUIRE(book.getAsks()[book.bestAsk()]-> front == order);
+}
