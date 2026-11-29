@@ -1,4 +1,6 @@
 #include <catch2/catch_test_macros.hpp>
+#include <cstdint>
+#include <random>
 #include <type_traits>
 #include <lob/order_book.hpp>
 
@@ -151,4 +153,286 @@ TEST_CASE("after a 1-for-1 match, bestAsk() has no value. This guards the erase 
     REQUIRE(trades[0].resting == 3);
     REQUIRE_FALSE(book.bestAsk());
 
+}
+
+static Order limitOrder(OrderId id, Side side, Price price, Quantity quantity) {
+    return Order{
+        .id = id,
+        .price = price,
+        .quantity = quantity,
+        .side = side,
+        .type = OrderType::Limit
+    };
+}
+
+TEST_CASE("incoming sell matches a resting buy 1-for-1, bestBid() has no value afterwards") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Buy, 10000, 5));
+
+    auto trades = book.addOrder(limitOrder(2, Side::Sell, 10000, 5));
+
+    REQUIRE(trades.size() == 1);
+    REQUIRE(trades[0].aggressor == 2);
+    REQUIRE(trades[0].resting == 1);
+    REQUIRE(trades[0].price == 10000);
+    REQUIRE(trades[0].qty == 5);
+    REQUIRE_FALSE(book.bestBid());
+    REQUIRE_FALSE(book.bestAsk());
+}
+
+TEST_CASE("sweeping bids: incoming sell matches the highest bids first") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Buy, 10200, 5));
+    book.addOrder(limitOrder(2, Side::Buy, 10100, 5));
+    book.addOrder(limitOrder(3, Side::Buy, 10000, 5));
+
+    auto trades = book.addOrder(limitOrder(4, Side::Sell, 10000, 12));
+
+    REQUIRE(trades.size() == 3);
+    REQUIRE(trades[0].resting == 1); REQUIRE(trades[0].price == 10200); REQUIRE(trades[0].qty == 5);
+    REQUIRE(trades[1].resting == 2); REQUIRE(trades[1].price == 10100); REQUIRE(trades[1].qty == 5);
+    REQUIRE(trades[2].resting == 3); REQUIRE(trades[2].price == 10000); REQUIRE(trades[2].qty == 2);
+    REQUIRE(book.bestBid() == 10000);
+    REQUIRE(book.getBids()[10000].front().quantity == 3);
+    REQUIRE_FALSE(book.bestAsk());
+}
+
+TEST_CASE("buy priced above the best ask trades at the resting ask price") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 5));
+
+    auto trades = book.addOrder(limitOrder(2, Side::Buy, 10500, 5));
+
+    REQUIRE(trades.size() == 1);
+    REQUIRE(trades[0].price == 10000);
+}
+
+TEST_CASE("sell priced below the best bid trades at the resting bid price") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Buy, 10000, 5));
+
+    auto trades = book.addOrder(limitOrder(2, Side::Sell, 9500, 5));
+
+    REQUIRE(trades.size() == 1);
+    REQUIRE(trades[0].price == 10000);
+}
+
+TEST_CASE("buy priced below the best ask does not trade and both orders rest") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 5));
+
+    auto trades = book.addOrder(limitOrder(2, Side::Buy, 9900, 5));
+
+    REQUIRE(trades.empty());
+    REQUIRE(book.bestBid() == 9900);
+    REQUIRE(book.bestAsk() == 10000);
+}
+
+TEST_CASE("bestAsk() is the lowest ask and bestBid() is the highest bid regardless of insertion order") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10200, 1));
+    book.addOrder(limitOrder(2, Side::Sell, 10000, 1));
+    book.addOrder(limitOrder(3, Side::Sell, 10100, 1));
+    book.addOrder(limitOrder(4, Side::Buy, 9700, 1));
+    book.addOrder(limitOrder(5, Side::Buy, 9900, 1));
+    book.addOrder(limitOrder(6, Side::Buy, 9800, 1));
+
+    REQUIRE(book.bestAsk() == 10000);
+    REQUIRE(book.bestBid() == 9900);
+}
+
+TEST_CASE("partial fill, incoming bigger: the remainder rests at the incoming order's price") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 4));
+
+    auto trades = book.addOrder(limitOrder(2, Side::Buy, 10000, 10));
+
+    REQUIRE(trades.size() == 1);
+    REQUIRE(trades[0].qty == 4);
+    REQUIRE_FALSE(book.bestAsk());
+    REQUIRE(book.bestBid() == 10000);
+    REQUIRE(book.getBids()[10000].front().id == 2);
+    REQUIRE(book.getBids()[10000].front().quantity == 6);
+}
+
+TEST_CASE("partial fill, resting bigger: the resting order is reduced and stays at the front") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 10));
+
+    auto trades = book.addOrder(limitOrder(2, Side::Buy, 10000, 4));
+
+    REQUIRE(trades.size() == 1);
+    REQUIRE(trades[0].qty == 4);
+    REQUIRE_FALSE(book.bestBid());
+    REQUIRE(book.bestAsk() == 10000);
+    REQUIRE(book.getAsks()[10000].front().id == 1);
+    REQUIRE(book.getAsks()[10000].front().quantity == 6);
+}
+
+TEST_CASE("buy stops at its limit price and the remainder rests as a bid") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 5));
+    book.addOrder(limitOrder(2, Side::Sell, 10100, 5));
+    book.addOrder(limitOrder(3, Side::Sell, 10200, 5));
+
+    auto trades = book.addOrder(limitOrder(4, Side::Buy, 10100, 12));
+
+    REQUIRE(trades.size() == 2);
+    REQUIRE(trades[0].price == 10000); REQUIRE(trades[0].qty == 5);
+    REQUIRE(trades[1].price == 10100); REQUIRE(trades[1].qty == 5);
+    REQUIRE(book.bestAsk() == 10200);
+    REQUIRE(book.bestBid() == 10100);
+    REQUIRE(book.getBids()[10100].front().quantity == 2);
+}
+
+TEST_CASE("buy larger than the whole ask side clears it and the remainder rests") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 5));
+    book.addOrder(limitOrder(2, Side::Sell, 10100, 5));
+    book.addOrder(limitOrder(3, Side::Sell, 10200, 5));
+
+    auto trades = book.addOrder(limitOrder(4, Side::Buy, 10200, 20));
+
+    REQUIRE(trades.size() == 3);
+    REQUIRE_FALSE(book.bestAsk());
+    REQUIRE(book.bestBid() == 10200);
+    REQUIRE(book.getBids()[10200].front().quantity == 5);
+}
+
+TEST_CASE("orders at the same price are matched first come, first served") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 1));
+    book.addOrder(limitOrder(2, Side::Sell, 10000, 1));
+
+    auto t1 = book.addOrder(limitOrder(3, Side::Buy, 10000, 1));
+    auto t2 = book.addOrder(limitOrder(4, Side::Buy, 10000, 1));
+
+    REQUIRE(t1.size() == 1);
+    REQUIRE(t1[0].resting == 1);
+    REQUIRE(t2.size() == 1);
+    REQUIRE(t2[0].resting == 2);
+    REQUIRE_FALSE(book.bestAsk());
+}
+
+TEST_CASE("fill spanning two orders at one price leaves the second order's remainder at the front") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 3));
+    book.addOrder(limitOrder(2, Side::Sell, 10000, 3));
+
+    auto trades = book.addOrder(limitOrder(3, Side::Buy, 10000, 4));
+
+    REQUIRE(trades.size() == 2);
+    REQUIRE(trades[0].resting == 1); REQUIRE(trades[0].qty == 3);
+    REQUIRE(trades[1].resting == 2); REQUIRE(trades[1].qty == 1);
+    REQUIRE(book.getAsks()[10000].size() == 1);
+    REQUIRE(book.getAsks()[10000].front().id == 2);
+    REQUIRE(book.getAsks()[10000].front().quantity == 2);
+}
+
+TEST_CASE("orders at the same price share one price level") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 1));
+    book.addOrder(limitOrder(2, Side::Sell, 10000, 1));
+
+    REQUIRE(book.getAsks().size() == 1);
+    REQUIRE(book.getAsks()[10000].size() == 2);
+    REQUIRE(book.getAsks()[10000].front().id == 1);
+    REQUIRE(book.getAsks()[10000].back().id == 2);
+}
+
+TEST_CASE("order with zero quantity produces no trades and is not added to the book") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, 10000, 5));
+
+    auto buyTrades = book.addOrder(limitOrder(2, Side::Buy, 10000, 0));
+    auto sellTrades = book.addOrder(limitOrder(3, Side::Sell, 9000, 0));
+
+    REQUIRE(buyTrades.empty());
+    REQUIRE(sellTrades.empty());
+    REQUIRE_FALSE(book.bestBid());
+    REQUIRE(book.getAsks().size() == 1);
+    REQUIRE(book.getAsks()[10000].size() == 1);
+    REQUIRE(book.getAsks()[10000].front().quantity == 5);
+}
+
+TEST_CASE("negative prices are ordered and matched correctly") {
+    OrderBook book;
+    book.addOrder(limitOrder(1, Side::Sell, -100, 5));
+    book.addOrder(limitOrder(2, Side::Sell, -200, 5));
+    book.addOrder(limitOrder(3, Side::Buy, -500, 5));
+    book.addOrder(limitOrder(4, Side::Buy, -300, 5));
+
+    REQUIRE(book.bestAsk() == -200);
+    REQUIRE(book.bestBid() == -300);
+
+    auto trades = book.addOrder(limitOrder(5, Side::Buy, -150, 5));
+
+    REQUIRE(trades.size() == 1);
+    REQUIRE(trades[0].resting == 2);
+    REQUIRE(trades[0].price == -200);
+    REQUIRE(book.bestAsk() == -100);
+}
+
+static std::uint64_t totalQuantity(const std::map<Price, std::list<Order>>& side) {
+    std::uint64_t total = 0;
+    for (const auto& [price, orders] : side) {
+        for (const auto& order : orders) {
+            total += order.quantity;
+        }
+    }
+    return total;
+}
+
+static std::uint64_t totalQuantity(const std::map<Price, std::list<Order>, std::greater<Price>>& side) {
+    std::uint64_t total = 0;
+    for (const auto& [price, orders] : side) {
+        for (const auto& order : orders) {
+            total += order.quantity;
+        }
+    }
+    return total;
+}
+
+TEST_CASE("random order flow never leaves the book crossed and never creates or loses quantity") {
+    OrderBook book;
+    std::mt19937 rng(12345);
+    std::uniform_int_distribution<int> sideDist(0, 1);
+    std::uniform_int_distribution<Price> priceDist(9900, 10100);
+    std::uniform_int_distribution<Quantity> qtyDist(1, 20);
+
+    for (OrderId id = 1; id <= 500; ++id) {
+        Order order = limitOrder(id, sideDist(rng) ? Side::Buy : Side::Sell, priceDist(rng), qtyDist(rng));
+
+        std::uint64_t bidsBefore = totalQuantity(book.getBids());
+        std::uint64_t asksBefore = totalQuantity(book.getAsks());
+
+        auto trades = book.addOrder(order);
+
+        std::uint64_t filled = 0;
+        for (const auto& trade : trades) {
+            REQUIRE(trade.aggressor == id);
+            REQUIRE(trade.qty > 0);
+            if (order.side == Side::Buy) {
+                REQUIRE(trade.price <= order.price);
+            } else {
+                REQUIRE(trade.price >= order.price);
+            }
+            filled += trade.qty;
+        }
+        REQUIRE(filled <= order.quantity);
+
+        std::uint64_t bidsAfter = totalQuantity(book.getBids());
+        std::uint64_t asksAfter = totalQuantity(book.getAsks());
+        if (order.side == Side::Buy) {
+            REQUIRE(asksAfter == asksBefore - filled);
+            REQUIRE(bidsAfter == bidsBefore + (order.quantity - filled));
+        } else {
+            REQUIRE(bidsAfter == bidsBefore - filled);
+            REQUIRE(asksAfter == asksBefore + (order.quantity - filled));
+        }
+
+        if (book.bestBid() && book.bestAsk()) {
+            REQUIRE(*book.bestBid() < *book.bestAsk());
+        }
+    }
 }

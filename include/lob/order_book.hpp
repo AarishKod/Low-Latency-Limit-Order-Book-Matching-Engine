@@ -99,6 +99,9 @@ namespace limit_order_book {
             std::map<Price, std::list<Order>> getAsks() {
                 return asks_;
             }
+            std::map<Price, std::list<Order>, std::greater<Price>> getBids() {
+                return bids_;
+            }
         private:
             std::map<Price, std::list<Order>, std::greater<Price>> bids_;
             std::map<Price, std::list<Order>> asks_;
