@@ -117,6 +117,38 @@ TEST_CASE("Sweeping prices: sells of 5 @ 100, 5 @ 101, 5 @ 102, then a buy of 12
     REQUIRE(t2.empty());
     REQUIRE(t3.empty());
     REQUIRE(t4.size() == 3);
+    REQUIRE(t4[0].aggressor == 4); REQUIRE(t4[0].resting == 1); REQUIRE(t4[0].price == 10000); REQUIRE(t4[0].qty == 5);
+    REQUIRE(t4[1].aggressor == 4); REQUIRE(t4[1].resting == 2); REQUIRE(t4[1].price == 10100); REQUIRE(t4[1].qty == 5);
+    REQUIRE(t4[2].aggressor == 4); REQUIRE(t4[2].resting == 3); REQUIRE(t4[2].price == 10200); REQUIRE(t4[2].qty == 2);
     REQUIRE(book.bestAsk() == 10200);
+    REQUIRE(book.getAsks()[10200].front().quantity == 3);
+    REQUIRE_FALSE(book.bestBid());
+
+}
+
+TEST_CASE("after a 1-for-1 match, bestAsk() has no value. This guards the erase logic.") {
+    OrderBook book;
+    Order sellOrder{
+        .id = 3,
+        .price = 10200,
+        .quantity = 12,
+        .side = Side::Sell,
+        .type = OrderType::Limit
+    };
+
+    Order buyOrder{
+        .id = 4,
+        .price = 10200,
+        .quantity = 12,
+        .side = Side::Buy,
+        .type = OrderType::Limit
+    };
+
+    book.addOrder(sellOrder);
+    auto trades = book.addOrder(buyOrder);
+
+    REQUIRE(trades[0].aggressor == 4);
+    REQUIRE(trades[0].resting == 3)
+    REQUIRE_FALSE(bestAsk());
 
 }
