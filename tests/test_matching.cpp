@@ -38,18 +38,83 @@ TEST_CASE("have an order put for sale and and order bought at the same price") {
 }
 
 TEST_CASE("sell into empty orderbook results in order being placed into asks_ list") {
-    Orderbook book;
+    OrderBook book;
     Order order{
         .id = 1,
         .price = 10000,
         .quantity = 5,
         .side = limit_order_book::Side::Sell,
-        .type = limit_order_book::OrderType::Market
+        .type = limit_order_book::OrderType::Limit
     };
 
     auto trades = book.addOrder(order);
     
     REQUIRE(trades.empty());
     REQUIRE(book.bestAsk() == 10000);
-    REQUIRE(book.getAsks()[book.bestAsk()]-> front == order);
+    REQUIRE(book.getAsks()[*book.bestAsk()].front().id == order.id);
+    REQUIRE(book.getAsks()[*book.bestAsk()].front().price == order.price);
+    REQUIRE(book.getAsks()[*book.bestAsk()].front().quantity == order.quantity);
+    REQUIRE(book.getAsks()[*book.bestAsk()].front().side == order.side);
+    REQUIRE(book.getAsks()[*book.bestAsk()].front().type == order.type);
+}
+
+TEST_CASE("buying into empty book, bestBid() should equal the buy price") {
+    OrderBook book;
+    Order order{
+        .id = 1,
+        .price = 10000,
+        .quantity = 5,
+        .side = Side::Sell,
+        .type = OrderType::Limit
+    };
+
+    book.addOrder(order);
+    REQUIRE(book.bestBid() == order.price);
+}
+
+TEST_CASE("Sweeping prices: sells of 5 @ 100, 5 @ 101, 5 @ 102, then a buy of 12 @ 102. Expect 3 trades: 5 @ 100, 5 @ 101, 2 @ 102. Then bestAsk() == 102") {
+
+    OrderBook book;
+
+    Order sellOrder1{
+        .id = 1,
+        .price = 10000,
+        .quantity = 5,
+        .side = Side::Sell,
+        .type = OrderType::Limit
+    };
+
+    Order sellOrder2{
+        .id = 2,
+        .price = 10100,
+        .quantity = 5,
+        .side = Side::Sell,
+        .type = OrderType::Limit
+    };
+
+    Order sellOrder3{
+        .id = 3,
+        .price = 10200,
+        .quantity = 5,
+        .side = Side::Sell,
+        .type = OrderType::Limit
+    };
+
+    Order buyOrder{
+        .id = 4,
+        .price = 10200,
+        .quantity = 12,
+        .side = Side::Buy,
+        .type = OrderType::Limit
+    };
+
+    auto t1 = book.addOrder(sellOrder1);
+    auto t2 = book.addOrder(sellOrder2);
+    auto t3 = book.addOrder(sellOrder3);
+    auto t4 = book.addOrder(buyOrder);
+
+    REQUIRE(t1.empty(), t2.empty(), t3.empty());
+    REQUIRE(t4.size() == 3);
+    REQUIRE(book.bestAsk() == 10200)
+
 }
