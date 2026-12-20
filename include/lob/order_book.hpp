@@ -37,7 +37,8 @@ namespace limit_order_book {
                             };
                             trades.push_back(trade);
                             if (bids_[best_bid].front().quantity == 0) {
-                                bids_[best_bid].pop_front();
+                                // bids_[best_bid].pop_front();
+                                cancel(bids_[best_bid].front().id); // changed this line for test_cancel fix (bandaid)
                                 if (bids_[best_bid].empty()) {
                                     bids_.erase(best_bid);
                                 }
@@ -70,7 +71,8 @@ namespace limit_order_book {
                             };
                             trades.push_back(trade);
                             if (asks_[best_ask].front().quantity == 0) {
-                                asks_[best_ask].pop_front();
+                                cancel(asks_[best_ask].front().id); // changed this line for fixing test_cancel (bandaid)
+                                // asks_[best_ask].pop_front();
                                 if (asks_[best_ask].empty()) {
                                     asks_.erase(best_ask);
                                 }
