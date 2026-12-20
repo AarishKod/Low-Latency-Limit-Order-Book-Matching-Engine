@@ -37,6 +37,7 @@ namespace limit_order_book {
                             };
                             trades.push_back(trade);
                             if (bids_[best_bid].front().quantity == 0) {
+                                index_.erase(bids_[best_bid].front().id);
                                 bids_[best_bid].pop_front();
                                 if (bids_[best_bid].empty()) {
                                     bids_.erase(best_bid);
@@ -46,7 +47,7 @@ namespace limit_order_book {
                     }
                     if (order.quantity > 0) {
                         asks_[order.price].push_back(order);
-                        index_.insert({order.id, std::prev(asks_[order.price].end())})
+                        index_.insert({order.id, std::prev(asks_[order.price].end())});
                     }
                 } else if (order.side == limit_order_book::Side::Buy) {
                     while (order.quantity > 0 && bestAsk() && bestAsk() <= order.price) {
@@ -70,6 +71,7 @@ namespace limit_order_book {
                             };
                             trades.push_back(trade);
                             if (asks_[best_ask].front().quantity == 0) {
+                                index_.erase(asks_[best_ask].front().id);
                                 asks_[best_ask].pop_front();
                                 if (asks_[best_ask].empty()) {
                                     asks_.erase(best_ask);
@@ -79,7 +81,7 @@ namespace limit_order_book {
                     }
                     if (order.quantity > 0) {
                         bids_[order.price].push_back(order);
-                        index_.insert({order.id, std::prev(bids_[order.price].end())})
+                        index_.insert({order.id, std::prev(bids_[order.price].end())});
                     }
                 }
                 return trades;
@@ -123,14 +125,14 @@ namespace limit_order_book {
                 return bids_;
             }
         private:
-            void eraseIfEmpty(side: limit_order_book::Order::Side, price: limit_order_book::Order::Price) {
+            void eraseIfEmpty(Side side, Price price) {
                 if (side == Side::Buy) {
                     if (bids_[price].empty()) {
                         bids_.erase(price);
                     }
                 } else if (side == Side::Sell) {
                     if (asks_[price].empty()) {
-                        asks_.erase(price)
+                        asks_.erase(price);
                     }
                 }
             }

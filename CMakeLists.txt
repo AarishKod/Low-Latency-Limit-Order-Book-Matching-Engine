@@ -10,7 +10,7 @@ include(FetchContent)
 FetchContent_Declare(Catch2 GIT_REPOSITORY https://github.com/catchorg/Catch2.git GIT_TAG v3.5.2)
 FetchContent_MakeAvailable(Catch2)
 
-add_executable(tests tests/test_smoke.cpp tests/test_types.cpp tests/test_cancel.hpp
+add_executable(tests tests/test_smoke.cpp tests/test_types.cpp tests/test_cancel.cpp
     tests/test_matching.cpp
     include/lob/order_book.hpp)
 target_link_libraries(tests PRIVATE lob Catch2::Catch2WithMain)
