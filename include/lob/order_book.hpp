@@ -15,7 +15,7 @@ namespace limit_order_book {
         public:
             std::vector<Trade> addOrder(Order order) {
                 std::vector<Trade> trades;
-                if (order.side == limit_order_book::Side::Sell) {
+                if (order.side == Side::Sell) {
                     while (order.quantity > 0 && bestBid() >= order.price) {
                         if (bestBid()) {
                             Price best_bid = *bestBid();
@@ -46,7 +46,7 @@ namespace limit_order_book {
                     }
                     if (order.quantity > 0) {
                         asks_[order.price].push_back(order);
-                        index_.insert({order.id, std::prev(asks_[order.price].end())})
+                        index_.insert({order.id, std::prev(asks_[order.price].end())});
                     }
                 } else if (order.side == limit_order_book::Side::Buy) {
                     while (order.quantity > 0 && bestAsk() && bestAsk() <= order.price) {
@@ -79,7 +79,7 @@ namespace limit_order_book {
                     }
                     if (order.quantity > 0) {
                         bids_[order.price].push_back(order);
-                        index_.insert({order.id, std::prev(bids_[order.price].end())})
+                        index_.insert({order.id, std::prev(bids_[order.price].end())});
                     }
                 }
                 return trades;
@@ -123,14 +123,14 @@ namespace limit_order_book {
                 return bids_;
             }
         private:
-            void eraseIfEmpty(side: limit_order_book::Order::Side, price: limit_order_book::Order::Price) {
+            void eraseIfEmpty(Side side, Price price) {
                 if (side == Side::Buy) {
                     if (bids_[price].empty()) {
                         bids_.erase(price);
                     }
                 } else if (side == Side::Sell) {
                     if (asks_[price].empty()) {
-                        asks_.erase(price)
+                        asks_.erase(price);
                     }
                 }
             }
