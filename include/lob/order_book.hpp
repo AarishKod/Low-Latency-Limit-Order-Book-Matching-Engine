@@ -7,8 +7,6 @@
 #include <list>
 #include <unordered_map>
 
-#include <lob/types.hpp>
-
 namespace limit_order_book {
 
     class OrderBook {
