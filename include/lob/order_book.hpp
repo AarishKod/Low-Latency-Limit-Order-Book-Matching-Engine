@@ -46,6 +46,7 @@ namespace limit_order_book {
                     }
                     if (order.quantity > 0) {
                         asks_[order.price].push_back(order);
+                        index_.insert({order.id, std::prev(asks_[order.price].end())})
                     }
                 } else if (order.side == limit_order_book::Side::Buy) {
                     while (order.quantity > 0 && bestAsk() && bestAsk() <= order.price) {
@@ -78,6 +79,7 @@ namespace limit_order_book {
                     }
                     if (order.quantity > 0) {
                         bids_[order.price].push_back(order);
+                        index_.insert({order.id, std::prev(bids_[order.price].end())})
                     }
                 }
                 return trades;
@@ -96,6 +98,24 @@ namespace limit_order_book {
                 }
                 return std::nullopt;
             }
+            bool cancel(OrderId id) {
+                std::unordered_map<OrderId, std::list<Order>::iterator>::iterator indexIterator = index_.find(id);
+                if (indexIterator == index_.end()) {
+                    return false;
+                }
+                std::list<Order>::iterator orderIterator = indexIterator->second;
+                Price price = orderIterator->price;
+                Side side = orderIterator->side;
+                if (side == limit_order_book::Side::Buy) {
+                    bids_[price].erase(orderIterator);
+                    eraseIfEmpty(Side::Buy, price);
+                } else if (side == limit_order_book::Side::Sell) {
+                    asks_[price].erase(orderIterator);
+                    eraseIfEmpty(Side::Sell, price);
+                }
+                index_.erase(indexIterator);
+                return true;
+            }
             std::map<Price, std::list<Order>> getAsks() {
                 return asks_;
             }
@@ -103,6 +123,17 @@ namespace limit_order_book {
                 return bids_;
             }
         private:
+            void eraseIfEmpty(side: limit_order_book::Order::Side, price: limit_order_book::Order::Price) {
+                if (side == Side::Buy) {
+                    if (bids_[price].empty()) {
+                        bids_.erase(price);
+                    }
+                } else if (side == Side::Sell) {
+                    if (asks_[price].empty()) {
+                        asks_.erase(price)
+                    }
+                }
+            }
             std::map<Price, std::list<Order>, std::greater<Price>> bids_;
             std::map<Price, std::list<Order>> asks_;
             std::unordered_map<OrderId, std::list<Order>::iterator> index_;
